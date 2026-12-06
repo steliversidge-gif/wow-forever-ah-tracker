@@ -516,7 +516,7 @@ def craft_signal(levels: list[Level], hist: History, materials: list[tuple[str, 
     notes = [recipe]
     if cooldown_days:
         every = "day" if cooldown_days == 1 else f"{cooldown_days} days"
-        notes.append(f"Cooldown in the original game: one per character every {every}, so this is for one craft")
+        notes.append(f"Cooldown: one per character every {every}, so this is for one craft")
     if new_recipe:
         notes.append(NEW_RECIPE_NOTE)
     return replace(sig, reasons=notes + sig.reasons)

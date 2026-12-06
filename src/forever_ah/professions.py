@@ -89,11 +89,19 @@ def disenchant_yield(quality: str | None, item_class: str | None, item_level: in
     return []
 
 
-# Crafted items whose recipe had a per-character cooldown in the original game: item id -> days.
-# Not confirmed for Forever. CRAFT signals for these are for a single craft.
+# Crafted items whose recipe has a per-character cooldown: item id -> days (rounded up). CRAFT
+# signals for these are for a single craft. Checked against Wowhead's Forever spell tooltips on
+# 2026-12-06: elemental transmutes 23 hours, Arcanite and Legionite 1.958 days, Mooncloth 3.958
+# days. Transmute: Elemental Fire is only 10 minutes in Forever, so Elemental Fire is not listed.
 COOLDOWN_DAYS = {
-    12360: 2,   # Arcanite Bar (transmute)
-    7068: 1,    # Elemental Fire (transmute)
-    14342: 4,   # Mooncloth
-    15409: 3,   # Refined Deeprock Salt (salt shaker)
+    12360: 2,    # Arcanite Bar (transmute)
+    251290: 2,   # Legionite Bar (transmute, new in Forever)
+    7076: 1,     # Essence of Earth (transmute)
+    7078: 1,     # Essence of Fire (transmute)
+    7080: 1,     # Essence of Water (transmute)
+    7082: 1,     # Essence of Air (transmute)
+    12808: 1,    # Essence of Undeath (transmute)
+    12803: 1,    # Living Essence (transmute)
+    14342: 4,    # Mooncloth
+    15409: 3,    # Refined Deeprock Salt (salt shaker; not checked in Forever)
 }
