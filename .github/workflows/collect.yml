@@ -127,7 +127,7 @@ jobs:
     needs: collect
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 90   # up to an hour's wait, then up to three 5-minute start checks
     concurrency:
       group: collect-next
       cancel-in-progress: true
@@ -157,17 +157,39 @@ jobs:
           since=$(date -u -d "@$published" +%Y-%m-%dT%H:%M:%SZ)
           echo "Starting the next run in ${wait}s unless another run starts after $since"
           sleep "$wait"
-          others=$(gh run list --workflow collect.yml --created ">$since" --limit 20 --json databaseId -q '[.[] | select(.databaseId != ${{ github.run_id }})] | length')
+          # Watchdog: a run can sit "queued" for hours without ever starting (7 Dec 2026,
+          # which stopped collection for 7 hours). Clear out runs stuck that way, and do
+          # not let one count as "another run has already started".
+          stale=$(date -u -d '-15 minutes' +%Y-%m-%dT%H:%M:%SZ)
+          for id in $(gh run list --workflow collect.yml --status queued --limit 20 --json databaseId,createdAt \
+                        -q ".[] | select(.createdAt < \"$stale\") | .databaseId"); do
+            echo "Cancelling run $id: queued for over 15 minutes without starting"
+            gh run cancel "$id" || true
+          done
+          others=$(gh run list --workflow collect.yml --created ">$since" --limit 20 --json databaseId,status -q '[.[] | select(.databaseId != ${{ github.run_id }} and .status != "queued")] | length')
           if [ "${others:-0}" -gt 0 ]; then
             echo "Another run has already started for this snapshot: nothing to do."
           else
-            # GitHub occasionally fails to start a run ("startup failure"), which
-            # would silently end the chain, so check it started and try again.
-            for attempt in 1 2 3 4 5; do
+            # GitHub can fail to start a run ("startup failure") or leave it queued
+            # indefinitely; either would silently end the chain. So wait for the new
+            # run to actually start, and if it has not within 4 minutes, cancel it and
+            # dispatch again.
+            for attempt in 1 2 3; do
+              asked=$(date -u -d '-30 seconds' +%Y-%m-%dT%H:%M:%SZ)   # allows for clock skew
               gh workflow run collect.yml --ref "${{ github.ref_name }}"
-              sleep 45
-              state=$(gh run list --workflow collect.yml --event workflow_dispatch --limit 1 --json status,conclusion -q '.[0] | "\(.status) \(.conclusion)"')
-              echo "Attempt $attempt: newest started run is $state"
-              case "$state" in *startup_failure*) sleep 60 ;; *) break ;; esac
+              id=""; state=""
+              for check in 1 2 3 4 5 6 7 8; do
+                sleep 30
+                read -r id state < <(gh run list --workflow collect.yml --event workflow_dispatch --created ">=$asked" \
+                  --limit 1 --json databaseId,status,conclusion -q '.[0] | "\(.databaseId) \(.status)/\(.conclusion)"') || true
+                case "$state" in ""|null*|queued*) ;; *) break ;; esac
+              done
+              echo "Attempt $attempt: run ${id:-?} is ${state:-not found}"
+              case "$state" in
+                queued*) gh run cancel "$id" || true ;;   # never left the queue: cancel it, try again
+                ""|null*) sleep 60 ;;                     # the run never appeared
+                in_progress*|pending*|waiting*|requested*|completed/success) break ;;   # it started
+                *) sleep 60 ;;                            # startup failure, or cancelled before it ran
+              esac
             done
           fi
