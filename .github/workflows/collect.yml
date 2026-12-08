@@ -160,11 +160,16 @@ jobs:
           # Watchdog: a run can sit "queued" for hours without ever starting (7 Dec 2026,
           # which stopped collection for 7 hours). Clear out runs stuck that way, and do
           # not let one count as "another run has already started".
+          # A run stuck in the queue may ignore an ordinary cancel, so force it too.
+          stop_run() {
+            gh run cancel "$1" || true
+            gh api -X POST "repos/$GH_REPO/actions/runs/$1/force-cancel" --silent || true
+          }
           stale=$(date -u -d '-15 minutes' +%Y-%m-%dT%H:%M:%SZ)
           for id in $(gh run list --workflow collect.yml --status queued --limit 20 --json databaseId,createdAt \
                         -q ".[] | select(.createdAt < \"$stale\") | .databaseId"); do
             echo "Cancelling run $id: queued for over 15 minutes without starting"
-            gh run cancel "$id" || true
+            stop_run "$id"
           done
           others=$(gh run list --workflow collect.yml --created ">$since" --limit 20 --json databaseId,status -q '[.[] | select(.databaseId != ${{ github.run_id }} and .status != "queued")] | length')
           if [ "${others:-0}" -gt 0 ]; then
@@ -186,7 +191,7 @@ jobs:
               done
               echo "Attempt $attempt: run ${id:-?} is ${state:-not found}"
               case "$state" in
-                queued*) gh run cancel "$id" || true ;;   # never left the queue: cancel it, try again
+                queued*) stop_run "$id" ;;                # never left the queue: cancel it, try again
                 ""|null*) sleep 60 ;;                     # the run never appeared
                 in_progress*|pending*|waiting*|requested*|completed/success) break ;;   # it started
                 *) sleep 60 ;;                            # startup failure, or cancelled before it ran
