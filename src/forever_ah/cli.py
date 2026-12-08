@@ -24,6 +24,7 @@ def cmd_run(args) -> int:
 
     updated, failures = collector.collect(conn, client, settings)
     collector.resolve_items(conn, client)
+    collector.apply_vendor_prices(conn, settings)
     collector.resolve_facts(conn, client)
     collector.resolve_recipe_skills(conn)
     if updated:

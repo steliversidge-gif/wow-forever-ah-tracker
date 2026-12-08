@@ -21,17 +21,26 @@ from forever_ah.collector import measured_rates, tracked_houses, utcnow
 from forever_ah.config import Settings
 from forever_ah import recipes
 from forever_ah.professions import PROFESSIONS, how_obtained, is_farmable
+from forever_ah.suffixes import suffix_name
 
 log = logging.getLogger(__name__)
 HISTORY_CHUNKS = 32
 TIME_FMT = "%Y-%m-%d %H:%M:%S"
 
+# "Chieftain's Shoulders of Fire Protection": the suffix comes from suffixes.SUFFIXES via a
+# SQL function registered by _name_function() on the connection.
 NAME_SQL = ("COALESCE(i.name, 'Item #' || v.item_id) || "
-            "CASE WHEN v.bonus != '' THEN ' [variant ' || v.bonus || ']' ELSE '' END")
+            "CASE WHEN v.bonus != '' THEN ' ' || suffix_name(v.bonus) ELSE '' END")
 
+# "bonus" is '' for plain items, so the dashboard can tell suffix variants apart without
+# reading their names.
 MARKET_COLS = ["variant_id", "item_id", "name", "quality", "item_class", "is_commodity", "min_price",
                "market_price", "quantity", "listings", "ref_price", "trend_per_day", "sold_per_day",
-               "total_sold", "n_snaps", "vendor_sell", "how", "farmable"]
+               "total_sold", "n_snaps", "vendor_sell", "bonus", "how", "farmable"]
+
+
+def _name_function(conn: sqlite3.Connection) -> None:
+    conn.create_function("suffix_name", 1, suffix_name, deterministic=True)
 
 
 def _write(path: Path, payload) -> None:
@@ -86,10 +95,11 @@ def hour_profile(points: list[tuple[int, int | None]], min_per_day: int = 12, mi
 
 
 def export_house(conn: sqlite3.Connection, house_id: int, data_dir: Path, settings: Settings) -> dict:
+    _name_function(conn)
     market = conn.execute(
         f"SELECT m.variant_id, v.item_id, {NAME_SQL}, i.quality, i.item_class, m.is_commodity, m.min_price, "
         "m.market_price, m.quantity, m.listings, m.ref_price, ROUND(m.trend_per_day, 4), "
-        "ROUND(m.sold_per_day, 2), m.total_sold, m.n_snaps, i.vendor_sell, f.sources "
+        "ROUND(m.sold_per_day, 2), m.total_sold, m.n_snaps, i.vendor_sell, v.bonus, f.sources "
         "FROM market m JOIN variants v ON v.variant_id = m.variant_id "
         "LEFT JOIN items i ON i.item_id = v.item_id LEFT JOIN item_facts f ON f.item_id = v.item_id "
         "WHERE m.house_id = ?", (house_id,)).fetchall()

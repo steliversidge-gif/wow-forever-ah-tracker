@@ -752,3 +752,38 @@ def test_recipe_skills_refresh_daily_and_keep_the_old_copy_on_a_bad_download(tmp
     monkeypatch.setattr(collector, "forever_skill_abilities", lambda: ("1.60.1.2", good[:10]))
     assert collector.resolve_recipe_skills(conn) == 0                       # implausibly short: keep what we have
     assert conn.execute("SELECT COUNT(*), MAX(build) FROM recipe_skills").fetchone()[:] == (1200, "1.60.1.1")
+
+
+# -- suffix names and checked vendor prices -------------------------------------
+def test_suffix_ids_name_the_variant_and_unknown_ids_keep_their_number():
+    from forever_ah.suffixes import suffix_name
+    assert suffix_name("12741") == "of Fire Protection"
+    assert suffix_name("12905") == suffix_name("12745") == "of the Sorcerer"   # one suffix, two item lines
+    assert suffix_name("") == ""
+    assert suffix_name("99999") == "[variant 99999]"
+
+
+def test_exported_names_carry_the_suffix(tmp_path):
+    from forever_ah import db, export
+    conn = db.connect(tmp_path / "n.db")
+    conn.execute("INSERT INTO items (item_id, name, fetched_at) VALUES (9955, 'Chieftain''s Shoulders', 'x')")
+    conn.executemany("INSERT INTO variants (variant_id, item_id, bonus) VALUES (?, 9955, ?)", [(1, ""), (2, "12741"), (3, "99999")])
+    export._name_function(conn)
+    names = [r[0] for r in conn.execute(
+        f"SELECT {export.NAME_SQL} FROM variants v LEFT JOIN items i ON i.item_id = v.item_id ORDER BY v.variant_id")]
+    assert names == ["Chieftain's Shoulders", "Chieftain's Shoulders of Fire Protection",
+                     "Chieftain's Shoulders [variant 99999]"]
+
+
+def test_vendor_prices_checked_in_game_replace_the_item_data(tmp_path):
+    from forever_ah import collector, db
+    from forever_ah.config import load_settings
+    (tmp_path / "config.toml").write_text("[vendor_prices]\n273127 = 5000   # Golem Heart\n", encoding="utf-8")
+    settings = load_settings(tmp_path)
+    assert settings.vendor_prices == {273127: 5000}
+    conn = db.connect(tmp_path / "v.db")
+    conn.execute("INSERT INTO items (item_id, name, vendor_sell, fetched_at) VALUES (273127, 'Golem Heart', 25000, 'x')")
+    assert collector.apply_vendor_prices(conn, settings) == 1
+    assert collector.apply_vendor_prices(conn, settings) == 0     # already right: nothing to change
+    assert conn.execute("SELECT vendor_sell FROM items WHERE item_id = 273127").fetchone()[0] == 5000
+    assert vendor_signal([(5400, 100)], 5000, True, TUN) is None   # 54s listings are no longer "below vendor"

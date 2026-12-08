@@ -200,8 +200,13 @@ After changing `config.toml` locally, use `forever-ah run --reanalyse`.
 - **A lone junk listing cannot always be spotted.** If the only listing of an item with no
   sibling variants has been a silly price since tracking began, there is nothing to
   compare it with.
-- **Item variants are shown by number.** Random-suffix gear is tracked separately (for
-  example `[variant 12726]`) but the suffix name is not resolved.
+- **Suffix names come from a fixed table.** Random-suffix gear is tracked per suffix and
+  named from [suffixes.py](src/forever_ah/suffixes.py): the 102 bonus ids seen on the
+  auction house by 2026-12-08, each checked against Wowhead Forever. A suffix id that
+  appears later shows as `[variant 12345]` until it is added to the table.
+- **Some vendor prices are wrong in the item data.** Blizzard's and Wowhead's data both
+  say Golem Heart vendors for 2g 50s; in game it is 50s. Prices checked in game go in
+  `[vendor_prices]` in [config.toml](config.toml) so they cannot raise false VENDOR signals.
 - **A new economy deflates.** In launch weeks most prices fall as supply ramps up, which
   is exactly when "below typical price" is least trustworthy. The trend check covers
   part of this; keep stakes small at first.

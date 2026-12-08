@@ -277,7 +277,7 @@ async function viewMarket() {
   const gold = x => (x.sold_per_day || 0) * (x.ref_price || x.market_price || 0);
   const stockDays = x => x.sold_per_day > 0 ? x.quantity / x.sold_per_day : null;
   // Only items with a real market count: 50g+ traded a day and 20+ observed sales.
-  const busy = x => gold(x) >= 500000 && x.total_sold >= 20 && !x.name.includes('[variant');
+  const busy = x => gold(x) >= 500000 && x.total_sold >= 20 && !x.bonus;
   const SHOW = {
     short: x => busy(x) && stockDays(x) < 0.25 && x.ref_price && x.min_price >= x.ref_price,
     glut: x => busy(x) && stockDays(x) > 3 && x.trend_per_day != null && x.trend_per_day < -0.05,
@@ -341,7 +341,7 @@ async function viewFarm() {
   const stock = x => x.sold_per_day ? x.quantity / x.sold_per_day : null;
   const draw = () => {
     const q = G.q.trim().toLowerCase(), min = Number(G.minPrice || 0) * 100;
-    let rows = d.items.filter(x => x.farmable && x.sold_per_day > 0 && price(x) >= min && !x.name.includes('[variant')
+    let rows = d.items.filter(x => x.farmable && x.sold_per_day > 0 && price(x) >= min && !x.bonus
       && inCat(x.item_class, G.cat)
       && (!q || x.name.toLowerCase().includes(q)) && (!G.how || (x.how || '').split(', ').includes(G.how)));
     const sorters = {

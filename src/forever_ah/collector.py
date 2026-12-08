@@ -212,6 +212,17 @@ def collect(conn: sqlite3.Connection, client: BlizzardClient, settings: Settings
     return updated, failures
 
 
+def apply_vendor_prices(conn: sqlite3.Connection, settings: Settings) -> int:
+    """Overwrite vendor prices that the item data gets wrong with the ones checked in game.
+
+    Runs every time, so a later re-fetch of the item cannot bring the wrong price back.
+    """
+    changed = conn.executemany("UPDATE items SET vendor_sell = ? WHERE item_id = ? AND vendor_sell IS NOT ?",
+                               [(copper, item_id, copper) for item_id, copper in settings.vendor_prices.items()]).rowcount
+    conn.commit()
+    return changed
+
+
 def resolve_items(conn: sqlite3.Connection, client: BlizzardClient, limit: int = 4000) -> int:
     """Fetch names / vendor prices for item ids we have not seen (or that failed over a day ago)."""
     # Rows stored before Wowhead's category names were mapped onto Blizzard's.

@@ -66,6 +66,7 @@ class Settings:
     locale: str = "en_GB"
     home_faction: str = "alliance"
     unavailable_recipes: tuple[str, ...] = ()   # crafted items to leave out: their recipe cannot be learned
+    vendor_prices: dict[int, int] = field(default_factory=dict)   # item id -> copper, checked in game
     houses: dict[str, int] = field(default_factory=lambda: {f: 0 for f in FACTIONS})
     fees: Fees = field(default_factory=Fees)
     tuning: Tuning = field(default_factory=Tuning)
@@ -109,6 +110,7 @@ def load_settings(root: Path | None = None) -> Settings:
         locale=str(raw.get("locale", "en_GB")),
         home_faction=home,
         unavailable_recipes=tuple(str(n).strip().lower() for n in raw.get("unavailable_recipes", [])),
+        vendor_prices={int(k): int(v) for k, v in raw.get("vendor_prices", {}).items()},
         houses=houses,
         fees=_pick(Fees, raw.get("fees", {})),
         tuning=_pick(Tuning, raw.get("tuning", {})),

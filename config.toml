@@ -10,6 +10,18 @@ home_faction = "horde"   # the house the dashboard opens on: alliance, horde or 
 # game (Wowhead lists recipes that are in the game files but not obtainable). Item names.
 unavailable_recipes = ["Spinefin Halibut"]
 
+# Vendor prices checked in game, for items whose data (Blizzard's and Wowhead's alike) is
+# wrong. Item id = copper. A wrong vendor price shows up as a "free money" VENDOR signal.
+[vendor_prices]
+273127 = 5000   # Golem Heart: 50s in game, data says 2g 50s (checked 2026-12-08)
+# The same Master Forge reagents: the data also says 2g 50s, and the auction house floor
+# sits at 54-76s on every house, so they are assumed to match Golem Heart until checked.
+273125 = 5000   # Lich's Index Finger
+273128 = 5000   # Maker's Spark
+273129 = 5000   # Essence of Anarchy
+273130 = 5000   # Undeath Engine
+273131 = 5000   # Bottled Screams
+
 # Which auction house is yours, per faction. Blizzard's API lists every house for
 # every ruleset without saying which is which, so you confirm it once by comparing
 # prices in game (see the Status page of the dashboard).
